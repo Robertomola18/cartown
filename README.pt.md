@@ -183,11 +183,11 @@ A ideia, a estrutura do jogo e o código base deste remake vêm de [Car-town-rem
 
 A recriação também usa como referência o jogo comercial **Car Town**, da Cie Games/Glu (não é um repositório do GitHub). As marcas e os modelos pertencem aos seus respectivos proprietários e são usados apenas para identificar os carros recriados.
 
-## Licença e autor
+## Licença, créditos e autor
 
-Licença: todos os direitos reservados. Este projeto é para uso pessoal e não comercial; não é permitida a redistribuição nem o uso comercial sem autorização.
+Licença: MIT, conforme o arquivo [`LICENSE`](LICENSE). O código derivado de [Car-town-remake](https://github.com/cagancallak-lab/Car-town-remake) mantém crédito explícito a `cagancallak-lab`.
 
-Autor: indicado na assinatura no final deste README.
+Autor da adaptação: indicado na assinatura no final deste README.
 
 ## Assinatura
 
