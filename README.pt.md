@@ -177,6 +177,12 @@ Para mais detalhes do jogo, consulte [`JUEGO.md`](JUEGO.md) e, em espanhol, [`PR
 
 Este projeto é fã, não comercial e não está afiliado à Cie Games, Glu nem ao Car Town original. Os nomes de marcas e modelos são usados apenas para identificar os carros recriados. Todos os modelos, texturas e sons deste repositório são gerados por código.
 
+## Créditos e projetos originais
+
+A ideia, a estrutura do jogo e o código base deste remake vêm de [Car-town-remake](https://github.com/cagancallak-lab/Car-town-remake), de `cagancallak-lab`. Este repositório é uma continuação pessoal com alterações próprias; a fonte original é creditada aqui explicitamente.
+
+A recriação também usa como referência o jogo comercial **Car Town**, da Cie Games/Glu (não é um repositório do GitHub). As marcas e os modelos pertencem aos seus respectivos proprietários e são usados apenas para identificar os carros recriados.
+
 ## Licença e autor
 
 Licença: todos os direitos reservados. Este projeto é para uso pessoal e não comercial; não é permitida a redistribuição nem o uso comercial sem autorização.
