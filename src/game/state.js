@@ -15,7 +15,7 @@ import {
   serviceStation,
 } from './jobs.js';
 import { normalizeTutorial, tutorialSessionFromLegacy } from './tutorialMachine.js';
-import { apiUrl, redirectLogin } from '../core/api.js';
+import { apiUrl, csrfToken, redirectLogin } from '../core/api.js';
 import { detectLang } from '../core/i18n.js';
 
 const SAVE_KEY = 'cartown-remake-save-v1';
@@ -182,7 +182,7 @@ export class GameState extends Emitter {
     this._remotePromise = fetch(apiUrl('/api/state'), {
       method: 'PUT',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken() },
       body,
       keepalive,
     })

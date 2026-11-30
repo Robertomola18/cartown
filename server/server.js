@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { config, withBase } from './config.js';
 import {
@@ -376,6 +377,10 @@ async function handleApi(req, res, rel) {
   }
 
   if (req.method === 'PUT' && rel === '/api/state') {
+    if (!checkCsrf(req, req.headers['x-csrf-token'])) {
+      sendJson(res, 403, { ok: false, error: 'csrf' });
+      return;
+    }
     let body;
     try {
       body = await readBody(req, config.maxStateBytes);
@@ -841,7 +846,7 @@ function code4() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code;
   do {
-    code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+    code = Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join('');
   } while (rooms.has(code));
   return code;
 }
@@ -923,6 +928,8 @@ wss.on('connection', (ws, req) => {
     ready: false,
     player: null,
     userId: req.cartownUser?.id || null,
+    msgWindowStart: Date.now(),
+    msgCount: 0,
   };
   wsSend(ws, { type: 'hello', id: client.id });
 
@@ -934,6 +941,12 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (!msg || typeof msg.type !== 'string') return;
+    const now = Date.now();
+    if (now - client.msgWindowStart > 1000) {
+      client.msgWindowStart = now;
+      client.msgCount = 0;
+    }
+    if (++client.msgCount > 120) return;
     switch (msg.type) {
       case 'create': {
         leaveRoom(client);
@@ -999,8 +1012,14 @@ wss.on('connection', (ws, req) => {
       case 'finish': {
         const room = client.room;
         if (!room || room.state !== 'racing') break;
+        const elapsed = room.startAt ? (Date.now() - room.startAt) / 1000 : 0;
+        const minAllowed = Math.max(0.1, elapsed - 2);
+        const reported = Number(msg.time);
+        const time = Number.isFinite(reported) && reported > 0
+          ? Math.min(Math.max(reported, minAllowed), 3600)
+          : 99;
         room.finish[client.id] = {
-          time: Number(msg.time) || 99,
+          time,
           trap: Number(msg.trap) || 0,
         };
         for (const player of room.players) {

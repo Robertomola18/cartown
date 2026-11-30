@@ -117,8 +117,8 @@ El panel web de administración está en `/cartown/admin` después de iniciar se
 | `CARTON_REGISTRATION` | `open` | `closed` desactiva los registros. |
 | `CARTON_INVITE_CODE` | vacío | Solicita un código de invitación si el registro está abierto. |
 | `CARTON_SESSION_DAYS` | `30` | Duración de las sesiones. |
-| `CARTON_TRUST_PROXY` | `0` | Usa `1` detrás de un proxy inverso. |
-| `CARTON_COOKIE_SECURE` | `0` | Usa `1` cuando TLS termina en el proxy. |
+| `CARTON_TRUST_PROXY` | `0` (compose: `1`) | Usa `1` detrás de un proxy inverso. |
+| `CARTON_COOKIE_SECURE` | `0` (compose: `1`) | Usa `1` cuando TLS termina en el proxy. |
 | `CARTON_MAX_STATE_BYTES` | `2097152` | Tamaño máximo aceptado de una partida guardada. |
 | `CARTON_NAS_DIR` | `<data>/nas` | Directorio opcional para copias de snapshots. |
 
@@ -142,6 +142,10 @@ location /cartown/ {
 ```
 
 Cuando el proxy gestione HTTPS, activa `CARTON_TRUST_PROXY=1` y `CARTON_COOKIE_SECURE=1`. Los datos persistentes están en el volumen `cartown_data`; la base de datos en vivo está en tmpfs. Para copiar snapshots fuera del servidor, monta un directorio en `/nas` y define `CARTON_NAS_DIR=/nas`.
+
+## Seguridad en despliegue público
+
+Este es un repositorio público: no se incluyen contraseñas, tokens ni claves. La configuración sensible se pasa por variables de entorno, nunca en el código ni en `docker-compose.yml`. En una instancia accesible desde Internet, usa `CARTON_REGISTRATION=closed` o define `CARTON_INVITE_CODE`; mantén `CARTON_TRUST_PROXY=1` y `CARTON_COOKIE_SECURE=1` detrás de un proxy con TLS.
 
 ## Cómo se modelan los coches
 

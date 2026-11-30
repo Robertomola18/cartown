@@ -237,11 +237,19 @@ export function validateUsername(username) {
   return '';
 }
 
+const COMMON_PASSWORDS = new Set([
+  '12345678', '123456789', '1234567890', 'password', 'password1', 'contrasena',
+  'contraseña', 'qwertyui', 'qwerty123', 'abc12345', '123456789a', 'iloveyou',
+  'admin123', 'welcome1', 'letmein1', 'football', 'monkey123', 'dragon123',
+]);
+
 export function validatePassword(password) {
   if (typeof password !== 'string' || password.length === 0) {
     return 'La contraseña no puede estar vacía.';
   }
   if (password.length > 128) return 'La contraseña es demasiado larga.';
+  if (password.length < 12) return 'La contraseña debe tener al menos 12 caracteres.';
+  if (COMMON_PASSWORDS.has(password.toLowerCase())) return 'Esa contraseña es demasiado común.';
   return '';
 }
 
