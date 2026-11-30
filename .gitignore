@@ -1,4 +1,24 @@
 node_modules/
 dist/
-.DS_Store
 *.log
+.DS_Store
+
+# Configuración y secretos
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+
+# Datos y runtime
+var/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Copias de seguridad
+backups/
