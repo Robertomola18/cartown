@@ -43,7 +43,6 @@ export function openJobs(app) {
   body.append(summary, activeWrap, actions);
 
   let timer = null;
-  let actionsKey = '';
   const readySeen = new Set();
   const m = modal({
     title: t('jobsTitle'),
@@ -61,11 +60,9 @@ export function openJobs(app) {
     summary.innerHTML = '';
     const customer = st.jobsUsed('customer');
     const own = st.jobsUsed('own');
-    const liftCount = app.garage?.stations?.filter((station) => station.kind === 'lift').length || OWN_JOB_SLOTS;
-    const ownCap = Math.min(OWN_JOB_SLOTS, st.mechanics, liftCount);
     summary.append(
       el('span', { class: 'job-pill' }, `${t('jobsErrands')} ${customer}/${CUSTOMER_JOB_SLOTS}`),
-      el('span', { class: 'job-pill' }, `${t('jobsWorkshop')} ${own}/${ownCap}`),
+      el('span', { class: 'job-pill' }, `${t('jobsWorkshop')} ${own}/${OWN_JOB_SLOTS}`),
       el('span', { class: 'job-pill muted' }, `${t('jobsLiftsFree')} ${app.garage?.stations.filter((s) => s.kind === 'lift' && !s.occupant && !s.playerJob).length ?? 0}`),
       el('span', { class: 'job-pill muted' }, `${st.data.fuel}/${st.fuelMax} ${t('fuel')}`),
     );
@@ -166,7 +163,6 @@ export function openJobs(app) {
     for (const car of st.cars) {
       const busy = st.carJob(car.id);
       const lift = app.garage?.freeLift();
-      const mechanic = app.garage?.freeMechanicIndex?.() ?? -1;
       const tutorialJob = st.tutorialJobPending();
       const options = ownJobOptions(car);
       const card = el('div', { class: `job-car ${busy ? 'busy' : ''}` },
@@ -179,9 +175,9 @@ export function openJobs(app) {
           el('button', {
             class: `btn job-start ${tutorialJob ? 'btn-green tutorial-job' : 'btn-blue'}`,
             'data-tutorial': tutorialJob ? 'repairStart' : null,
-            disabled: Boolean(busy) || !lift || mechanic < 0,
+            disabled: Boolean(busy) || !lift,
             onclick: async () => {
-              const result = st.startOwnJob(car.id, select.value, lift?.uid, mechanic);
+              const result = st.startOwnJob(car.id, select.value, lift?.uid);
               if (!result.ok) {
                 toast(errorText(result.error), 'warn');
                 return;
@@ -201,63 +197,16 @@ export function openJobs(app) {
     actions.append(customer, own);
   };
 
-  const actionsSignature = () => [
-    app.garage?.freeLift()?.uid || '',
-    app.garage?.freeMechanicCount?.() ?? st.mechanics,
-    (app.garage?.mechanics || []).map((m) => (m.busy ? m.station?.uid || 'busy' : 'free')).join(','),
-    st.activeJobs().map((job) => `${job.id}:${job.kind}:${job.stationUid || ''}:${job.mechanicIndex ?? ''}:${jobReady(job) ? 1 : 0}:${job.claimed ? 1 : 0}`).join('|'),
-    st.jobsUsed('customer') >= CUSTOMER_JOB_SLOTS ? 1 : 0,
-    st.jobsUsed('own'),
-    st.data.fuel,
-    st.tutorialJobPending() ? 1 : 0,
-    ['lift', 'wash', 'paint'].map((kind) => `${st.hasStation(kind) ? 1 : 0}:${app.garage?.freeStation?.(kind)?.uid || ''}`).join(','),
-    st.cars.map((car) => `${car.id}:${st.carJob(car.id)?.id || ''}:${Object.values(car.cfg?.upgrades || {}).join('.')}`).join('|'),
-  ].join('|');
-
   const refreshAll = () => {
     renderSummary();
     renderActive();
     renderActions();
-    actionsKey = actionsSignature();
   };
 
   refreshAll();
   timer = setInterval(() => {
-    const summaryKey = [
-      st.jobsUsed('customer'),
-      st.jobsUsed('own'),
-      st.mechanics,
-      app.garage?.stations?.filter((station) => station.kind === 'lift' && !station.occupant && !station.playerJob).length ?? 0,
-      st.data.fuel,
-    ].join('|');
-    if (activeWrap.dataset.summary !== summaryKey) {
-      renderSummary();
-      activeWrap.dataset.summary = summaryKey;
-    }
-    const jobs = st.activeJobs();
-    const activeKey = jobs.map((job) => `${job.id}:${jobReady(job) ? 1 : 0}`).join('|');
-    if (activeWrap.dataset.jobs !== activeKey) {
-      renderActive();
-      activeWrap.dataset.jobs = activeKey;
-    } else {
-      const byId = new Map(jobs.map((job) => [job.id, job]));
-      for (const card of activeWrap.querySelectorAll('.job-card')) {
-        const job = byId.get(card.dataset.jobId);
-        if (!job) continue;
-        const ready = jobReady(job);
-        const time = card.querySelector('.job-time');
-        if (time) time.textContent = ready ? t('jobsReady') : fmtJobTime(jobRemaining(job));
-        const bar = card.querySelector('.job-track i');
-        if (bar) bar.style.width = `${(jobProgress(job) * 100).toFixed(1)}%`;
-        const rush = card.querySelector('.job-rush');
-        if (rush) rush.textContent = t('jobsRush', { n: fmt(jobRushCost(job)) });
-      }
-    }
-    const next = actionsSignature();
-    if (next !== actionsKey) {
-      actionsKey = next;
-      renderActions();
-    }
+    renderSummary();
+    renderActive();
   }, 1000);
   return m;
 }

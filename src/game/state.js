@@ -468,21 +468,6 @@ export class GameState extends Emitter {
     this.data.jobs = this.data.jobs.filter((job) => {
       if (!job || !job.id || !job.endsAt) return false;
       if (job.kind === 'own' && !this.getCar(job.carId)) return false;
-      if (job.kind === 'customer' && !job.origin) {
-        const service = CUSTOMER_SERVICES.find((entry) => entry.id === job.serviceId);
-        const reward = service ? this.streetReward(service) : null;
-        const minutes = Math.max(1, Math.min(3, Number(service?.time) || 1));
-        const duration = minutes * 60 * 1000;
-        const startAt = Number(job.startAt) || Date.now() - duration;
-        job.origin = 'street';
-        job.duration = duration;
-        job.endsAt = Math.min(Number(job.endsAt) || startAt + duration, startAt + duration);
-        if (reward) {
-          job.coins = reward.coins;
-          job.xp = reward.xp;
-        }
-        delete job.mechanicIndex;
-      }
       return true;
     });
     return this.data.jobs;
@@ -503,8 +488,8 @@ export class GameState extends Emitter {
 
   jobSlots(kind) {
     if (kind === 'customer') return CUSTOMER_JOB_SLOTS;
-    if (kind === 'own') return Math.min(OWN_JOB_SLOTS, this.mechanics);
-    return CUSTOMER_JOB_SLOTS + this.jobSlots('own');
+    if (kind === 'own') return OWN_JOB_SLOTS;
+    return CUSTOMER_JOB_SLOTS + OWN_JOB_SLOTS;
   }
 
   tutorialSession() { return this.data.settings.tutorial || null; }
@@ -533,15 +518,6 @@ export class GameState extends Emitter {
     return this.activeJobs().some((job) => job.stationUid === stationUid);
   }
 
-  streetReward(service) {
-    const lux = this.luxuryTier();
-    const level = Number(this.level) || 1;
-    return {
-      coins: Math.round((Number(service.coins) || 0) * (1 + (Number(lux.tipBonus) || 0)) * (1 + (level - 1) * 0.03)),
-      xp: Number(service.xp) || 0,
-    };
-  }
-
   startCustomerJob(serviceId = null, opts = {}) {
     if (this.jobsUsed('customer') >= CUSTOMER_JOB_SLOTS) return { ok: false, error: 'slots' };
     const service = serviceId
@@ -552,16 +528,11 @@ export class GameState extends Emitter {
     if (station && !this.hasStation(station)) return { ok: false, error: 'station' };
     if (this.stationReserved(opts.stationUid)) return { ok: false, error: 'stationBusy' };
     if (this.data.fuel < service.fuel) return { ok: false, error: 'fuel' };
-    const street = opts.origin === 'street';
-    const reward = street ? this.streetReward(service) : null;
     this.useFuel(service.fuel);
     const job = customerJob(uid('job'), service, Date.now(), {
       stationUid: opts.stationUid || null,
       mechanicIndex: Number.isInteger(opts.mechanicIndex) ? opts.mechanicIndex : null,
       cfg: opts.cfg || null,
-      origin: street ? 'street' : 'panel',
-      coins: street ? reward.coins : undefined,
-      xp: street ? reward.xp : undefined,
     });
     this.data.jobs.push(job);
     this.emit('jobs');
@@ -569,15 +540,13 @@ export class GameState extends Emitter {
     return { ok: true, job };
   }
 
-  startOwnJob(carId, upgradeKey, stationUid, mechanicIndex = -1) {
+  startOwnJob(carId, upgradeKey, stationUid) {
     const car = this.getCar(carId);
     if (!car) return { ok: false, error: 'car' };
 
     if (this.isCarBusy(carId)) return { ok: false, error: 'busy' };
-    if (this.jobsUsed('own') >= this.jobSlots('own')) return { ok: false, error: 'slots' };
+    if (this.jobsUsed('own') >= OWN_JOB_SLOTS) return { ok: false, error: 'slots' };
     if (!stationUid) return { ok: false, error: 'station' };
-    if (!Number.isInteger(mechanicIndex) || mechanicIndex < 0) return { ok: false, error: 'mechanic' };
-    if (this.activeJobs().some((job) => job.mechanicIndex === mechanicIndex)) return { ok: false, error: 'mechanic' };
     if (this.stationReserved(stationUid)) {
       return { ok: false, error: 'stationBusy' };
     }
@@ -593,7 +562,6 @@ export class GameState extends Emitter {
       job.tutorial = true;
     }
     job.stationUid = stationUid;
-    job.mechanicIndex = mechanicIndex;
     job.homePlaced = car.placed ? { ...car.placed } : null;
     car.placed = null;
     this.data.jobs.push(job);

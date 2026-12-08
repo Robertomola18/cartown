@@ -507,28 +507,18 @@ export class GarageScene {
     for (const job of this.state.activeJobs('customer')) {
       if (shown.has(job.id)) continue;
       const kind = serviceStation(job.serviceId);
-      if (!kind) continue;
       let station = this.stations.find((st) => st.uid === job.stationUid && st.kind === kind && !st.occupant && !st.playerJob);
       if (!station) station = this.freeStation(kind);
+      if (!station) station = this.stations.find((st) => !st.occupant && !st.playerJob);
       if (!station) continue;
-      const previousUid = job.stationUid;
+      if (job.stationUid !== station.uid) {
+        job.stationUid = station.uid;
+        this.state.save();
+      }
       const ready = jobReady(job);
       const idx = Number.isInteger(job.mechanicIndex) ? job.mechanicIndex : -1;
-      const spawned = this.customers.spawnJob(job, station, job.cfg, idx, { ready, direct: !ready });
-      if (spawned && previousUid !== job.stationUid) this.state.save();
+      this.customers.spawnJob(job, station, job.cfg, idx, { ready, direct: !ready });
     }
-  }
-
-  syncJobs() {
-    const ownIds = new Set(this.state.activeJobs('own').map((job) => job.id));
-    for (const st of this.stations) {
-      if (st.playerJob && !ownIds.has(st.playerJob.id)) this.detachOwnJob(st.playerJob);
-    }
-    const customerIds = new Set(this.state.activeJobs('customer').map((job) => job.id));
-    for (const c of [...this.customers.list]) {
-      if (c.job && !customerIds.has(c.job.id)) this.customers.claimByJob(c.job.id);
-    }
-    this.syncJobStations();
   }
 
   claimCustomerJob(jobId) {
@@ -542,21 +532,12 @@ export class GarageScene {
       return;
     }
     const st = this.stations.find((entry) => entry.playerJob?.id === job.id);
-    if (st && !jobReady(job)) this.assignOwnJobMechanic(st, job);
+    if (st && !jobReady(job)) this.assignOwnJobMechanic(st);
   }
 
-  assignOwnJobMechanic(st, job) {
-    const idx = Number.isInteger(job?.mechanicIndex) ? job.mechanicIndex : -1;
-    const preferred = idx >= 0 ? this.mechanics[idx] : null;
-    if (preferred && !preferred.busy) {
-      this.bindMechanicToStation(preferred, st);
-      if (job) job.mechanicIndex = idx;
-      return preferred;
-    }
-    if (this.mechanics.some((m) => m.busy && m.station === st)) return null;
-    const mechanic = this.assignMechanic(st);
-    if (mechanic && job) job.mechanicIndex = this.mechanics.indexOf(mechanic);
-    return mechanic;
+  assignOwnJobMechanic(st) {
+    if (this.mechanics.some((m) => m.busy && m.station === st)) return;
+    this.assignMechanic(st);
   }
 
   isStationBusy(uid) {
@@ -579,27 +560,20 @@ export class GarageScene {
   }
 
   syncJobStations() {
-    const previous = new Map();
     for (const st of this.stations) {
       if (!st.playerJob) this.clearJobLabel(st);
-      else previous.set(st.playerJob.id, st);
       st.playerJob = null;
       st.playerCarObj = null;
     }
     let changed = false;
     for (const job of this.state.activeJobs('own')) {
-      let st = this.stations.find((entry) => entry.uid === job.stationUid && entry.kind === 'lift' && !entry.occupant && !entry.playerJob && (!this.state.stationReserved(entry.uid) || entry.uid === job.stationUid));
-      if (!st) st = this.stations.find((entry) => entry.kind === 'lift' && !entry.occupant && !entry.playerJob && !this.state.stationReserved(entry.uid));
+      let st = this.stations.find((entry) => entry.uid === job.stationUid && entry.kind === 'lift' && !entry.occupant && !entry.playerJob);
+      if (!st) st = this.stations.find((entry) => entry.kind === 'lift' && !entry.occupant && !entry.playerJob);
       if (!st) continue;
-      const old = previous.get(job.id);
-      if (old && old !== st) {
-        const m = this.mechanics.find((entry) => entry.busy && entry.station === old);
-        if (m) this.releaseMechanic(m);
-      }
       if (job.stationUid !== st.uid) changed = true;
       job.stationUid = st.uid;
       st.playerJob = job;
-      if (!jobReady(job)) this.assignOwnJobMechanic(st, job);
+      if (!jobReady(job)) this.assignOwnJobMechanic(st);
       const obj = this.carMeshes.get(job.carId);
       if (obj) {
         st.playerCarObj = obj;
@@ -622,7 +596,6 @@ export class GarageScene {
     if (!st || st.occupant || (st.playerJob && st.playerJob.id !== job.id)) return false;
     job.stationUid = st.uid;
     st.playerJob = job;
-    if (!jobReady(job)) this.assignOwnJobMechanic(st, job);
     let obj = this.carMeshes.get(job.carId);
     if (!obj) {
       const car = this.state.getCar(job.carId);

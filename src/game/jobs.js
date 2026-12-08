@@ -2,10 +2,10 @@
 // Customers bring work to the garage; owned cars can be sent to the workshop
 // for a discounted upgrade installation.
 
-import { MAX_MECHANICS, SERVICES, UPGRADES, UPGRADE_MAX, upgradeCost } from './catalog.js';
+import { SERVICES, UPGRADES, UPGRADE_MAX, upgradeCost } from './catalog.js';
 
 export const CUSTOMER_JOB_SLOTS = 8;
-export const OWN_JOB_SLOTS = MAX_MECHANICS;
+export const OWN_JOB_SLOTS = 1;
 export const MAX_JOBS = CUSTOMER_JOB_SLOTS + OWN_JOB_SLOTS;
 
 export const CUSTOMER_SERVICES = Object.values(SERVICES).flat();
@@ -14,8 +14,6 @@ const MAX_SERVICE_COINS = Math.max(1, ...CUSTOMER_SERVICES.map((service) => Numb
 export const JOB_MAX_PAYOUT = 2600;
 export const JOB_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 const JOB_STEP_MS = 15 * 60 * 1000;
-const STREET_JOB_MIN_MS = 60 * 1000;
-const STREET_JOB_MAX_MS = 3 * 60 * 1000;
 
 export function serviceStation(serviceId) {
   for (const [kind, list] of Object.entries(SERVICES)) {
@@ -38,21 +36,13 @@ export function customerJobDuration(service) {
   return payoutDuration(customerPayout(service));
 }
 
-export function streetJobDuration(service) {
-  const minutes = Math.max(1, Math.min(3, Number(service.time) || 1));
-  return Math.max(STREET_JOB_MIN_MS, Math.min(STREET_JOB_MAX_MS, minutes * 60 * 1000));
-}
-
 export function customerJob(id, service, now = Date.now(), extra = {}) {
-  const street = extra.origin === 'street';
-  const coins = street ? Math.round(Number(extra.coins ?? service.coins) || 0) : customerPayout(service);
-  const xp = street ? Math.round(Number(extra.xp ?? service.xp) || 0) : Math.round(service.xp * 2);
-  const duration = street ? streetJobDuration(service) : payoutDuration(coins);
+  const coins = customerPayout(service);
+  const duration = payoutDuration(coins);
   return {
     id,
     kind: 'customer',
     ...extra,
-    origin: street ? 'street' : 'panel',
     serviceId: service.id,
     name: service.name,
     icon: service.icon,
@@ -61,7 +51,7 @@ export function customerJob(id, service, now = Date.now(), extra = {}) {
     endsAt: now + duration,
     fuel: service.fuel,
     coins,
-    xp,
+    xp: Math.round(service.xp * 2),
     claimed: false,
   };
 }
